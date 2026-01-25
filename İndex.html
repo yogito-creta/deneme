@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duygu Analizi - Sade Mod</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        
+        /* Tam Ekran Canlı Kamera */
+        #video-feed {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            object-fit: cover;
+            transform: scaleX(-1); /* Ayna görüntüsü */
+            z-index: 1;
+        }
+
+        /* Üstteki Duygu Metni Paneli */
+        #ui-overlay {
+            position: absolute;
+            top: 50px; width: 100%;
+            text-align: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #emotion-display {
+            background: rgba(0, 0, 0, 0.7);
+            color: #00ff00;
+            padding: 15px 40px;
+            border-radius: 100px;
+            font-size: 32px;
+            font-weight: bold;
+            display: inline-block;
+            border: 3px solid #00ff00;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.4);
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <video id="video-feed" autoplay muted playsinline></video>
+
+    <div id="ui-overlay">
+        <div id="emotion-display">YÜZÜNÜ GÖSTER...</div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+    <script>
+        const video = document.getElementById('video-feed');
+        const display = document.getElementById('emotion-display');
+
+        // 1. AI Modellerini Yükle ve Kamerayı Aç
+        async function startApp() {
+            const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights/';
+            
+            try {
+                display.innerText = "YÜKLENİYOR...";
+                await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+                await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+                
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: "user" } 
+                });
+                video.srcObject = stream;
+                
+                display.innerText = "HAZIR";
+                analyze(); // Analizi başlat
+            } catch (err) {
+                display.innerText = "HATA: " + err.message;
+                display.style.borderColor = "red";
+                display.style.color = "red";
+            }
+        }
+
+        // 2. Sürekli Duygu Analizi Yap
+        async function analyze() {
+            if (video.readyState === 4) {
+                // Yüzü algıla ve duyguları oku
+                const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions())
+                                            .withFaceExpressions();
+
+                if (detections.length > 0) {
+                    const expressions = detections[0].expressions;
+                    // En yüksek puanlı duyguyu seç
+                    const topEmotion = Object.keys(expressions).reduce((a, b) => expressions[a] > expressions[b] ? a : b);
+                    updateUI(topEmotion);
+                }
+            }
+            // 200ms aralıklarla (saniyede 5 kez) kontrol et
+            setTimeout(analyze, 200);
+        }
+
+        // 3. Ekrandaki Yazıyı Güncelle
+        function updateUI(emo) {
+            const map = {
+                happy: { text: "MUTLU 😊", color: "#ffff00" },
+                sad: { text: "ÜZGÜN 😔", color: "#00aaff" },
+                angry: { text: "KIZGIN 😠", color: "#ff4400" },
+                surprised: { text: "ŞAŞKIN 😲", color: "#ff00ff" },
+                neutral: { text: "NORMAL 😐", color: "#00ff00" },
+                fearful: { text: "KORKMUŞ 😨", color: "#ffffff" },
+                disgusted: { text: "İĞRENMİŞ 🤢", color: "#44ff44" }
+            };
+
+            const data = map[emo] || { text: emo, color: "#00ff00" };
+            
+            display.innerText = data.text;
+            display.style.color = data.color;
+            display.style.borderColor = data.color;
+            display.style.boxShadow = `0 0 30px ${data.color}66`; // 66 şeffaflık ekler
+        }
+
+        // Başlat
+        startApp();
+    </script>
+</body>
+</html>
